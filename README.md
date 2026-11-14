@@ -35,6 +35,10 @@ To see the agents doing real work (checking a laptop, reading and saving files),
 
 *About 1.5 minutes. This one is recorded in the hosted **demo mode**, so the answers are canned, but Mark, the sign-in page and the Job links button are the real UI.*
 
+## Payments with Razorpay
+
+The **/pay** page (the **Payments** button on the welcome page and in the chat header) lets a signed-in user pay through Razorpay's checkout popup. The page only asks for an amount: the order, the checks and the "is it really paid?" confirmation are done by the backend **razorpay-payment-service** (its own microservice, called through `/api/payments`, which the dev proxy sends to `http://localhost:8032`; set `PAYMENT_URL` to change it). Start the auth-service and that service, then open http://localhost:5182/pay. In the hosted demo the popup is simulated and no money moves.
+
 ## Talking to Mark is fun
 
 Mark is built from code only: no model files, no video. Every pose is animated procedurally in Three.js, and a small rule engine reads your message *before* the AI answers, so he reacts instantly.

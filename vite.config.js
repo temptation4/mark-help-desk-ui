@@ -24,6 +24,12 @@ export default defineConfig({
     // right microservice: register and login go to the auth-service, everything else to the help-desk backend.
     // (The auth rule must come first: /api/v1/auth is also a prefix match for /api.)
     proxy: {
+      // Payments are their own microservice (razorpay-payment-service). Must come before /api, which is a prefix match for it.
+      '/api/payments': {
+        // override with PAYMENT_URL=http://localhost:8033 npm run dev to point at another payment service
+        target: process.env.PAYMENT_URL || 'http://localhost:8032',
+        changeOrigin: true,
+      },
       '/api/v1/auth': {
         // override with AUTH_URL=http://localhost:8097 npm run dev to point at another auth-service
         target: process.env.AUTH_URL || 'http://localhost:8090',

@@ -2,7 +2,7 @@ import React from "react";
 import { Button } from "../components/ui/button";
 import RoamingRobot from "../components/RoamingRobot";
 import { useNavigate } from "react-router-dom";
-import { LogOut } from "lucide-react";
+import { IndianRupee, LogOut } from "lucide-react";
 import { currentEmail, logout } from "../lib/auth";
 import { useServerUp } from "../lib/useServerUp";
 
@@ -47,6 +47,11 @@ function ChatHome() {
         variant="outline"
       >
         Start Getting Help
+      </Button>
+
+      <Button onClick={() => navigate("/pay")} className="cursor-pointer gap-1.5" variant="ghost">
+        <IndianRupee className="h-4 w-4" />
+        Payments
       </Button>
     </div>
   );

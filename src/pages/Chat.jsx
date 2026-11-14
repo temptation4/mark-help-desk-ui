@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Search, MoreVertical, Send, Plus, LogOut, Mic, Square, Headphones, X, MessageCircle, Wrench, GraduationCap, Bot, Check, ChevronUp,
+  Search, MoreVertical, Send, Plus, LogOut, IndianRupee, Mic, Square, Headphones, X, MessageCircle, Wrench, GraduationCap, Bot, Check, ChevronUp,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -440,6 +440,16 @@ function Chat() {
             <span className="mr-2 hidden text-xs text-muted-foreground sm:inline">
               {currentEmail()}
             </span>
+            <Button
+              onClick={() => navigate("/pay")}
+              title="Payments"
+              variant={"outline"}
+              size={"sm"}
+              className={"mr-2 h-8 gap-1 px-2.5 text-xs"}
+            >
+              <IndianRupee className={"h-3.5 w-3.5"} />
+              <span className="hidden sm:inline">Payments</span>
+            </Button>
             {/* on a phone the sidebar (with its + button) is hidden, so a new chat is started from here */}
             <Button
               onClick={() => {
