@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Check, Clock, ExternalLink, IndianRupee, ShieldCheck, X } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowLeft, Check, Clock, IndianRupee, ShieldCheck, X } from "lucide-react";
 import { Button, buttonVariants } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import { Input } from "../components/ui/input";
@@ -10,9 +10,6 @@ import { DEMO } from "../lib/demo";
 import { openCheckout } from "../lib/razorpay";
 import { useServerUp } from "../lib/useServerUp";
 import { createPaymentOrder, getPaymentConfig, listMyPayments, verifyPayment } from "../services/payment.service";
-
-/** The account's public Razorpay payment link (a public address, not a secret). */
-const PAYMENT_LINK = "https://razorpay.me/@neelu";
 
 /** An amount in paise as rupees: 9950 -> "₹99.50". */
 const rupees = (paise, currency = "INR") => new Intl.NumberFormat("en-IN", { style: "currency", currency }).format((paise ?? 0) / 100);
@@ -160,14 +157,13 @@ function Payments() {
         {/* Razorpay's own hosted page for this account. It needs no backend, so it works on the hosted site too. */}
         <Card>
           <CardHeader>
-            <CardTitle>Pay with the Razorpay link</CardTitle>
-            <CardDescription>Opens Razorpay's own payment page, where you enter any amount. Nothing is typed into Mark.</CardDescription>
+            <CardTitle>Support with the Razorpay link</CardTitle>
+            <CardDescription>Pick how many coffees, then pay on Razorpay's own page. Nothing is typed into Mark.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
-            <a href={PAYMENT_LINK} target="_blank" rel="noopener noreferrer" className={buttonVariants({ className: "w-full cursor-pointer" })}>
-              Open Razorpay payment page
-              <ExternalLink />
-            </a>
+            <Link to="/coffee" className={buttonVariants({ className: "w-full cursor-pointer" })}>
+              Buy me a coffee ☕
+            </Link>
             <p className="text-xs text-muted-foreground">Payments made on that page are real, and they are not listed under "My payments" below.</p>
           </CardContent>
         </Card>

@@ -6,6 +6,9 @@ import { Input } from "../components/ui/input";
 
 /** The public payment link of the account (a public address, not a secret). It cannot be given an amount, so the page tells the visitor what to type. */
 const PAYMENT_LINK = "https://razorpay.me/@neelu";
+const OWNER = "Neelu Sahai";
+const FIRST_NAME = "Neelu";
+const AVATAR = "https://github.com/temptation4.png?size=72"; // the public GitHub profile picture
 const COFFEE_PRICE = 50; // rupees for one coffee
 const CUP_CHOICES = [1, 3, 5, 10, 20];
 
@@ -42,22 +45,35 @@ function Coffee() {
 
   return (
     <div className="min-h-dvh w-full bg-gradient-to-b from-emerald-50 to-muted/30">
+      <header className="flex items-center gap-3 border-b bg-background/80 px-4 py-3 backdrop-blur">
+        <img src={AVATAR} alt="" className="h-9 w-9 rounded-lg object-cover" />
+        <span className="text-lg font-semibold">{OWNER}</span>
+      </header>
+
       <div className="mx-auto grid w-full max-w-4xl gap-4 px-4 py-8 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><CoffeeIcon className="h-5 w-5" />About Neelu</CardTitle>
+            <CardTitle className="flex items-center gap-2"><CoffeeIcon className="h-5 w-5" />About {OWNER}</CardTitle>
             <CardDescription>Building things for people.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 text-sm">
-            <p>Hey hi 👋 I'm Neelu, a backend engineer who builds things like <b>Mark</b>, a help desk you actually enjoy talking to, with a little 3D robot who reacts to what you type.</p>
-            <p>If you like what I build, maybe consider buying me a coffee/tea. It gives me motivation to keep building and sharing. Thanks a lot for your support! 💚</p>
-            <a href="https://github.com/temptation4" target="_blank" rel="noopener noreferrer" className="w-fit text-primary underline-offset-4 hover:underline">github.com/temptation4</a>
+            <p>Hey hi 👋</p>
+            <p>I'm <b>{OWNER}</b>, a Senior Java backend engineer and tech lead with 11+ years of experience building scalable distributed systems and microservices, and the builder of <b>Mark</b>, a help desk you actually enjoy talking to, with a little 3D robot who reacts to what you type.</p>
+            <p>If you like any of my projects, or want to support my work, please consider buying me a coffee/tea. It gives me motivation to keep building and sharing. Thanks a lot for your support! 💚</p>
+            <div className="flex flex-wrap gap-4 pt-1">
+              <a href="https://github.com/temptation4" target="_blank" rel="noopener noreferrer" className="text-primary underline-offset-4 hover:underline">GitHub</a>
+              <a href="https://www.linkedin.com/in/neelu-sahai-6367681b/" target="_blank" rel="noopener noreferrer" className="text-primary underline-offset-4 hover:underline">LinkedIn</a>
+            </div>
+            <div className="mt-2 border-t pt-3">
+              <h2 className="font-semibold">Recent supporters</h2>
+              <p className="text-muted-foreground">Be the first to buy {FIRST_NAME} a coffee ☕</p>
+            </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>Buy Neelu a coffee ☕</CardTitle>
+            <CardTitle>Buy {FIRST_NAME} a coffee ☕</CardTitle>
             <CardDescription>{rupees(COFFEE_PRICE)} for one coffee.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
