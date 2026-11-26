@@ -11,11 +11,18 @@ import { DEMO } from "../lib/demo";
 
 const UNAVAILABLE = "Payments are not available right now. The payment service is not reachable.";
 
-async function call(path, options = {}) {
+// Reads (GET) are shared while they are in flight, and once the payment service has been found down they are not tried again for a
+// few seconds, so opening a page does not fire a pile of identical failing requests. A payment the user starts (POST) always goes through.
+const OUTAGE_PAUSE_MS = 8000;
+let downUntil = 0;
+const inFlight = new Map();
+
+async function send(path, options) {
   let response;
   try {
     response = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...authHeaders(), ...options.headers } });
   } catch {
+    downUntil = Date.now() + OUTAGE_PAUSE_MS;
     throw new Error(UNAVAILABLE);
   }
   if (response.status === 401) {
@@ -26,9 +33,23 @@ async function call(path, options = {}) {
   if (!response.ok) {
     // No message from the service itself means the request never reached it (the proxy or a gateway answered instead).
     if (body.error) throw new Error(body.error);
-    throw new Error([404, 500, 502, 503, 504].includes(response.status) ? UNAVAILABLE : `Something went wrong (status ${response.status}).`);
+    if ([404, 500, 502, 503, 504].includes(response.status)) {
+      downUntil = Date.now() + OUTAGE_PAUSE_MS;
+      throw new Error(UNAVAILABLE);
+    }
+    throw new Error(`Something went wrong (status ${response.status}).`);
   }
+  downUntil = 0;
   return body;
+}
+
+function call(path, options = {}) {
+  const isRead = !options.method || options.method === "GET";
+  if (!isRead) return send(path, options);
+
+  if (Date.now() < downUntil) return Promise.reject(new Error(UNAVAILABLE));
+  if (!inFlight.has(path)) inFlight.set(path, send(path, options).finally(() => inFlight.delete(path)));
+  return inFlight.get(path);
 }
 
 // ---- the demo (GitHub Pages, no backend): the same shapes, made up, so the page can be tried without a payment service ----
@@ -78,4 +99,15 @@ export async function verifyPayment(popupResult) {
 export async function listMyPayments() {
   if (DEMO) return [...demoPayments];
   return call("/api/payments");
+}
+
+/** Where the user stands with Mark: {state: "trial" | "paid" | "locked", msLeft, started, trialMinutes, passMinutes, priceRupees}. (The demo keeps this in access.js.) */
+export async function getAccessStatus() {
+  return call("/api/payments/access");
+}
+
+/** An order for exactly one pass: the price is fixed by the server. Resolves like createPaymentOrder: what Razorpay's popup needs. */
+export async function createPassOrder() {
+  if (DEMO) return createPaymentOrder(10);
+  return call("/api/payments/pass-order", { method: "POST", body: "{}" });
 }

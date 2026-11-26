@@ -10,10 +10,12 @@ import { DEMO } from "./demo";
 //  - the page loads;
 //  - the tab comes back into view or the browser goes back online;
 //  - a request to the backend fails (see reportBackendUnreachable);
-//  - the server is down: then every few seconds, but only while the tab is visible, to notice it starting.
+//  - the server is down: then again after 4 s, 8 s, 16 s ... up to a minute (only while the tab is visible), so a server that
+//    stays off does not fill the network tab with red lines. Coming back to the tab, going online or a failed request check at once.
 
 const UNREACHABLE = "backend-unreachable";
 const RETRY_WHEN_DOWN_MS = 4000;
+const MAX_RETRY_MS = 60000;
 
 /** Call this when a request to the backend failed: the check then runs right away. */
 export function reportBackendUnreachable() {
@@ -26,6 +28,7 @@ function createStore(path) {
   let up = DEMO; // not shown until the first check says yes (the hosted demo has no backend and is always "up")
   let inFlight = null;
   let timer;
+  let delay = RETRY_WHEN_DOWN_MS; // grows while the server stays down
   let watchers = 0;
   const listeners = new Set();
 
@@ -45,26 +48,33 @@ function createStore(path) {
       reachable = false;
     }
     setUp(reachable);
-    if (!reachable && watchers > 0) timer = setTimeout(retryWhileVisible, RETRY_WHEN_DOWN_MS);
+    if (reachable) delay = RETRY_WHEN_DOWN_MS;
+    else if (watchers > 0) {
+      timer = setTimeout(retryWhileVisible, delay);
+      delay = Math.min(delay * 2, MAX_RETRY_MS);
+    }
   })().finally(() => { inFlight = null; }));
 
-  const retryWhileVisible = () => (document.visibilityState === "visible" ? check() : (timer = setTimeout(retryWhileVisible, RETRY_WHEN_DOWN_MS)));
-  const checkWhenVisible = () => document.visibilityState === "visible" && check();
+  const retryWhileVisible = () => (document.visibilityState === "visible" ? check() : (timer = setTimeout(retryWhileVisible, delay)));
+  const checkNow = () => { delay = RETRY_WHEN_DOWN_MS; return check(); };
+  const checkWhenVisible = () => document.visibilityState === "visible" && checkNow();
 
   const start = () => {
     document.addEventListener("visibilitychange", checkWhenVisible);
-    window.addEventListener("online", check);
-    window.addEventListener(UNREACHABLE, check);
+    window.addEventListener("online", checkNow);
+    window.addEventListener(UNREACHABLE, checkNow);
     check();
   };
   const stop = () => {
     clearTimeout(timer);
     document.removeEventListener("visibilitychange", checkWhenVisible);
-    window.removeEventListener("online", check);
-    window.removeEventListener(UNREACHABLE, check);
+    window.removeEventListener("online", checkNow);
+    window.removeEventListener(UNREACHABLE, checkNow);
   };
 
   return {
+    // look right now and say what was found (used before a message is sent, so a down server costs one quick check, not a failed send)
+    recheck: () => check().then(() => up),
     getSnapshot: () => up,
     subscribe(listener) {
       listeners.add(listener);
@@ -77,8 +87,17 @@ function createStore(path) {
   };
 }
 
-export function useServerUp(path) {
+function storeFor(path) {
   if (!stores.has(path)) stores.set(path, createStore(path));
-  const store = stores.get(path);
+  return stores.get(path);
+}
+
+/** Checks the server now (sharing any check already running). Resolves with true when it answered. */
+export function checkServer(path) {
+  return DEMO ? Promise.resolve(true) : storeFor(path).recheck();
+}
+
+export function useServerUp(path) {
+  const store = storeFor(path);
   return useSyncExternalStore(store.subscribe, store.getSnapshot);
 }

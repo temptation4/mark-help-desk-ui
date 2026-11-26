@@ -46,6 +46,9 @@ export async function streamMessagesToServer(message, conversationId, onChunk, a
   }
 
   if (!response.ok || !response.body) {
+    // The help desk's own refusals carry a code: PAYMENT_REQUIRED (the free time is over) or UNAVAILABLE (access could not be checked).
+    const body = await response.json().catch(() => null);
+    if (body?.code) throw Object.assign(new Error(body.error || "Mark is not available right now."), { code: body.code });
     throw new Error(`Stream request failed with status ${response.status}`);
   }
 

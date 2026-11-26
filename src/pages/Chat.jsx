@@ -14,9 +14,10 @@ import InterviewPanel from "../components/InterviewPanel";
 import { transcribeAudio, synthesizeSpeech } from "../services/voice.service";
 import { useVoiceRecorder } from "../lib/audio";
 import { currentEmail, logout } from "../lib/auth";
+import { formatLeft, getAccess, markLocked, onAccessChange, refreshAccess, startTrial } from "../lib/access";
 import { callsMark, detectMood, isTicketNews, reactToUser, stripStageDirections } from "../lib/mood";
 import RoamingRobot from "../components/RoamingRobot";
-import { useServerUp } from "../lib/useServerUp";
+import { checkServer, useServerUp } from "../lib/useServerUp";
 import {
   loadConversations,
   loadAgent,
@@ -41,6 +42,8 @@ const AGENTS = [
   },
 ];
 
+const HEALTH_PATH = "/api/v1/helpdesk/health";
+
 function greetingMessage() {
   return [
     {
@@ -53,7 +56,7 @@ function greetingMessage() {
 }
 
 function Chat() {
-  const serverUp = useServerUp("/api/v1/helpdesk/health"); // Mark is only here while the backend is running
+  const serverUp = useServerUp(HEALTH_PATH); // Mark is only here while the backend is running
   const { conversationId } = useParams();
   const navigate = useNavigate();
 
@@ -80,6 +83,7 @@ function Chat() {
   const [transcribing, setTranscribing] = useState(false);
   const [speakingId, setSpeakingId] = useState(null);
   const [voiceError, setVoiceError] = useState(null);
+  const [offline, setOffline] = useState(false); // the help-desk server is not running: the message was not sent
   // Which mic button started the current recording - "text" (transcribe and
   // send, reply stays text) or "voice" (transcribe, send, and speak the
   // reply back), mirroring ChatGPT's separate dictate vs. voice-mode buttons.
@@ -122,6 +126,29 @@ function Chat() {
     const timer = setTimeout(() => setCalmedDown(true), 7000);
     return () => clearTimeout(timer);
   }, [sending, lastBot?.text]);
+
+  // the notice goes away by itself as soon as the server is back
+  useEffect(() => {
+    if (serverUp) setOffline(false);
+  }, [serverUp]);
+
+  // Free chat time, then a paid pass (see lib/access.js). The clock ticks here, and when the time is up Mark sends the user
+  // to the payment page (after any reply that is still arriving has finished).
+  const [access, setAccess] = useState(getAccess);
+  useEffect(() => {
+    const timer = setInterval(() => setAccess(getAccess()), 1000);
+    const stop = onAccessChange(() => setAccess(getAccess())); // an answer from the server, or a refused message
+    refreshAccess();
+    return () => {
+      clearInterval(timer);
+      stop();
+    };
+  }, []);
+  useEffect(() => {
+    if (access.state === "locked" && !sending && conversationId && conversationId !== "new") {
+      navigate("/unlock", { replace: true, state: { from: `/chat/${conversationId}` } });
+    }
+  }, [access.state, sending, conversationId, navigate]);
 
   // "/chat/new" (or no id at all) -> mint a fresh id and move the URL to it.
   // Everything else in this component only ever deals with a real id.
@@ -167,6 +194,20 @@ function Chat() {
   // speaker icon yourself).
   async function sendMessage(text, { autoSpeak = false } = {}) {
     if (!text || sending) return;
+
+    if (getAccess().state === "locked") { // the free time is over and there is no paid pass
+      navigate("/unlock", { state: { from: `/chat/${conversationId}` } });
+      return;
+    }
+
+    // Server down? Say so, keep what was typed and do not start (or use up) the free time. One quick check, not a failing send.
+    if (!serverUp && !(await checkServer(HEALTH_PATH))) {
+      setOffline(true);
+      return;
+    }
+    setOffline(false);
+
+    startTrial(); // demo only: the real server starts the free time by itself at the first message
 
     const isFirstMessage = messages.length <= 1;
     if (robotDismissed && callsMark(text)) setRobotDismissed(false); // "come robo": he comes back in
@@ -218,11 +259,18 @@ function Chat() {
         handlePlayAudio(botMessageId, fullReply);
       }
     } catch (err) {
+      if (err?.code === "PAYMENT_REQUIRED") { // the server says the free time is over: no empty bubble, straight to the payment page
+        markLocked();
+        setMessages((prev) => prev.filter((m) => m.id !== botMessageId));
+        setDraft(text);
+        navigate("/unlock", { state: { from: `/chat/${conversationId}` } });
+        return;
+      }
       // fill in the same placeholder bubble rather than adding a second one
       setMessages((prev) =>
         prev.map((m) =>
           m.id === botMessageId
-            ? { ...m, text: "Sorry, I couldn't reach the help desk right now. Please try again." }
+            ? { ...m, text: err?.code === "UNAVAILABLE" ? err.message : "Sorry, I couldn't reach the help desk right now. Please try again." }
             : m
         )
       );
@@ -230,6 +278,7 @@ function Chat() {
     } finally {
       setSending(false);
       inputRef.current?.focus();
+      refreshAccess(); // the server has counted this message: show its clock
     }
   }
 
@@ -437,6 +486,20 @@ function Chat() {
           </div>
 
           <div className="flex items-center">
+            {access.state !== "unknown" && (
+              <span
+                className={`mr-2 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${
+                  access.state === "paid"
+                    ? "bg-emerald-100 text-emerald-800"
+                    : access.msLeft < 120000
+                      ? "bg-amber-100 text-amber-800"
+                      : "bg-muted text-muted-foreground"
+                }`}
+                title={access.state === "paid" ? "Time left on your paid pass" : "Free chat time left"}
+              >
+                {access.state === "paid" ? "Pass" : "Free"} · {formatLeft(access.msLeft)}
+              </span>
+            )}
             <span className="mr-2 hidden text-xs text-muted-foreground sm:inline">
               {currentEmail()}
             </span>
@@ -615,6 +678,12 @@ function Chat() {
               >
                 <X className="h-3 w-3" />
               </Button>
+            </div>
+          )}
+          {offline && (
+            <div role="alert" className="mx-auto mb-2 flex max-w-3xl items-start justify-between gap-3 rounded-lg bg-amber-100 px-3 py-2 text-xs text-amber-900">
+              <span>Mark's help-desk server is not running, so nothing was sent and your free time has not started. Start it (port 8089) and this message goes away by itself.</span>
+              <button type="button" onClick={() => setOffline(false)} className="shrink-0 font-medium hover:underline">Dismiss</button>
             </div>
           )}
           {voiceError && (

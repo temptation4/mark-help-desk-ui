@@ -19,6 +19,11 @@ function loadCheckoutScript() {
   });
 }
 
+/** Loads Razorpay's script in the background, so the popup opens at once when the user clicks Pay. */
+export function preloadCheckout() {
+  loadCheckoutScript().catch(() => {}); // a failure here is reported when the user actually pays
+}
+
 /**
  * Opens the popup for `order` ({razorpayOrderId, keyId, amount in paise, currency}).
  *   onSuccess(result)  the user paid: result is {razorpay_order_id, razorpay_payment_id, razorpay_signature}. Send it to the service to confirm.
